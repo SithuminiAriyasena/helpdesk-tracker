@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { LifeBuoy, Zap, Shield, BarChart3, Clock, CheckCircle, ArrowRight, Menu, X, Sun, Moon } from 'lucide-react'
 import { useState } from 'react'
+import { apiFetch } from '../api.js'
 import { useTickets } from '../context/TicketContext.jsx'
 import { useTheme } from '../context/ThemeContext.jsx'
 
@@ -20,7 +21,45 @@ const STATS = [
 
 export default function Home() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [automationState, setAutomationState] = useState({ loading: false, status: null, message: '' })
   const { dark, toggle } = useTheme()
+
+  const handleTriggerAutomation = async () => {
+    if (automationState.loading) return
+    setAutomationState({ loading: true, status: null, message: '' })
+    try {
+      const res = await apiFetch('/api/automation/trigger', {
+        method: 'POST',
+        body: JSON.stringify({
+          ticketId: 'HD-AUTO',
+          title: 'Help desk automation triggered',
+          description: 'Triggered by clicking Help desk automation on the landing page',
+          priority: 'Medium',
+          status: 'Open',
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setAutomationState({
+          loading: false,
+          status: 'error',
+          message: data.message || 'Failed to trigger automation',
+        })
+        return
+      }
+      setAutomationState({
+        loading: false,
+        status: 'success',
+        message: 'n8n → Trello workflow triggered!',
+      })
+    } catch (err) {
+      setAutomationState({
+        loading: false,
+        status: 'error',
+        message: 'Network error triggering automation',
+      })
+    }
+  }
   
   // Real data from backend
   const { tickets } = useTickets()
@@ -129,10 +168,22 @@ export default function Home() {
 
           {/* Left — headline */}
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-violet-500/40 bg-violet-500/10 px-4 py-1.5 text-xs font-semibold text-violet-300 mb-8">
-              <span className="h-1.5 w-1.5 rounded-full bg-violet-400 animate-pulse" />
-              Help desk automation
-            </span>
+            <div className="mb-8 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleTriggerAutomation}
+                disabled={automationState.loading}
+                className="inline-flex items-center gap-2 rounded-full border border-violet-500/40 bg-violet-500/10 px-4 py-1.5 text-xs font-semibold text-violet-300 hover:bg-violet-500/20 hover:border-violet-400/60 active:scale-95 transition-all disabled:opacity-60 cursor-pointer"
+              >
+                <span className={`h-1.5 w-1.5 rounded-full bg-violet-400 ${automationState.loading ? 'animate-ping' : 'animate-pulse'}`} />
+                {automationState.loading ? 'Triggering workflow...' : 'Help desk automation'}
+              </button>
+              {automationState.message && (
+                <span className={`text-xs font-medium ${automationState.status === 'success' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {automationState.message}
+                </span>
+              )}
+            </div>
 
             <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold leading-[1.1] sm:leading-[1.08] tracking-tight mb-6">
               Automate your{' '}
